@@ -1,0 +1,108 @@
+project_name: demo_epjson_batch
+energyplus_exe: energyplus
+base_epjson: ./model.epJSON
+epw_file: ./weather.epw
+output_root: ./outputs
+sqlite_db: ./outputs/results.sqlite
+max_workers: 2
+
+baseline:
+  cooling_setpoint: 26
+  heating_setpoint: 20
+  chilled_water_supply_temp: 7
+  condenser_water_supply_temp: 30
+  ahu_cooling_supply_air_temp: 14
+  ahu_heating_supply_air_temp: 32
+  occupancy_ratio: 1.0
+  economizer_mode: conservative
+  part_load_control: true
+  high_efficiency_mode: false
+  ahu_schedule_mode: business_hours
+  terminal_unit_schedule_mode: mixed
+  hybrid_hvac_priority: balanced
+
+single_variable_sensitivity:
+  cooling_setpoint: [24, 25, 26, 27, 28]
+  heating_setpoint: [18, 19, 20, 21, 22]
+  occupancy_ratio: [0.5, 0.75, 1.0, 1.25, 1.5]
+  chilled_water_supply_temp: [6, 7, 8, 9, 10]
+  condenser_water_supply_temp: [28, 30, 32, 34]
+  ahu_cooling_supply_air_temp: [12, 14, 16, 18]
+  ahu_heating_supply_air_temp: [28, 32, 36]
+  economizer_mode: [off, conservative, aggressive]
+  terminal_unit_schedule_mode: [business_hours, extended, all_day]
+  hybrid_hvac_priority: [central_first, balanced, terminal_first]
+
+operation_scenarios:
+  - id: S02
+    name: cooling_saving
+    keywords: [saving, cooling, chilled_water]
+    changes:
+      cooling_setpoint: 28
+      chilled_water_supply_temp: 9
+      ahu_cooling_supply_air_temp: 16
+      economizer_mode: aggressive
+      part_load_control: true
+  - id: peak_reduction
+    name: peak_reduction
+    keywords: [peak, demand, saving]
+    changes:
+      cooling_setpoint: 27
+      occupancy_ratio: 0.9
+      hybrid_hvac_priority: terminal_first
+  - id: comfort_priority
+    name: comfort_priority
+    keywords: [comfort, indoor]
+    changes:
+      cooling_setpoint: 25
+      heating_setpoint: 21
+
+weather_period_scenarios:
+  - id: W03
+    name: heatwave_week
+    keywords: [summer, heatwave, peak]
+    period:
+      begin_month: 8
+      begin_day: 1
+      end_month: 8
+      end_day: 7
+    recommended_operation_modes:
+      - baseline
+      - peak_reduction
+      - comfort_priority
+
+patch_map:
+  cooling_setpoint:
+    object_type: Schedule:Compact
+    object_names: ["CLG-SETP-SCH"]
+    field_path: ["data"]
+    strategy: schedule_constant_value
+  heating_setpoint:
+    object_type: Schedule:Compact
+    object_names: ["HTG-SETP-SCH"]
+    field_path: ["data"]
+    strategy: schedule_constant_value
+  chilled_water_supply_temp:
+    object_type: SetpointManager:Scheduled
+    object_names: ["CHW Supply Temp Manager"]
+    field_path: ["scheduled_setpoint"]
+    strategy: set_value
+  run_period:
+    object_type: RunPeriod
+    object_names: ["Annual"]
+    field_path: []
+    strategy: set_value
+
+summary_rules:
+  total_electricity:
+    match_keywords: ["Electricity:Facility"]
+    aggregation: sum
+    unit: J
+  peak_electricity:
+    match_keywords: ["Electricity:Facility"]
+    aggregation: max
+    unit: J
+  peak_electricity_time:
+    match_keywords: ["Electricity:Facility"]
+    aggregation: max_time
+    unit:
